@@ -1,0 +1,7 @@
+data/raw/
+data/processed/
+data/duckdb_tmp/
+__pycache__/
+.ipynb_checkpoints/
+err.log
+logs/
