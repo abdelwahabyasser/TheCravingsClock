@@ -9,12 +9,12 @@
 > model predicts what a customer will reorder with **AUC 0.84 on unseen customers** (vs 0.77 for the best simple rule).
 > Adding *when* the order happens doesn't help that prediction at all.
 
-**▶ Interactive page:** [`reports/site/index.html`](reports/site/index.html) is one self-contained file (open it in any
-browser). Search any product, aisle or department to see its day × hour heatmap, compare two products' daily rhythms,
+**▶ Interactive page:** [`index.html`](index.html) is one self-contained file: download it and open it in any
+browser. Search any product, aisle or department to see its day × hour heatmap, compare two products' daily rhythms,
 explore "what goes with this?" pairs, browse the rhythm clusters. Tooltips on every chart; works on phones and in dark
-mode. Every number on it is generated from the results files by `src/build_site.py`.
+mode. Every number on it is generated from the results files by a build script (code not included in this repo).
 
-![Earliest and latest products](reports/figures/04_earliest_latest.png)
+![Earliest and latest products](figures/04_earliest_latest.png)
 
 ## The question
 A grocery app has to decide, every hour, **what to show whom**. Two questions drive that:
@@ -36,7 +36,7 @@ A grocery app has to decide, every hour, **what to show whom**. Two questions dr
 | 5. Loyalty | Reorder rates (orders after the first), days between orders, days until the same customer buys the same product again. | `notebooks/05_loyalty` |
 | 6. Prediction | Will a previously bought product be in the next order? 8.47M customer-product pairs, 21 features built **only from past orders**, split **by customer** (60/20/20). Gradient boosting vs rules and logistic regression; bootstrap CI on the gain; permutation importance. | `notebooks/06_predict_reorder` |
 | 7. Recommendations | Seven ideas, each tied to one computed number; names picked by stated rules. | `notebooks/07_recommendations` |
-| 8. Story | One-page interactive site generated from the results (no number typed by hand). | `src/build_site.py` → `reports/site/` |
+| 8. Story | One-page interactive site generated from the results (no number typed by hand). | `src/build_site.py` → `index.html` |
 
 ## Results
 
@@ -50,7 +50,7 @@ The earliest products are **not breakfast foods**: trail mix, apples, cola, gran
 grab-and-go snacks for the working day. The true "night owl" aisle is **baby food formula** (11.2% of its orders after
 8pm vs 8.7% on average, and 21.6% before 10am), which fits parents' schedules.
 
-![Department rhythm](reports/figures/03_department_rhythm.png)
+![Department rhythm](figures/03_department_rhythm.png)
 
 **Busy days and bigger baskets: mostly *who*, not *when*.** Baskets on days 0–1 average 10.7 products vs 9.8 on
 other days (+9%). But comparing each of 187,523 customers **with themselves**, the gap is only **+0.24 products
@@ -70,7 +70,7 @@ there's real variety. Clustering gives **k = 4** (silhouette 0.35, best of 3–7
 The clusters also answer a data puzzle. Instacart never said which day number is Sunday, but products that rise on day 0
 also rise on day 6, while day 1 behaves like a weekday. That's the data's own hint that **0 = Sunday, 6 = Saturday**.
 
-![Rhythm clusters](reports/figures/07_rhythm_clusters.png)
+![Rhythm clusters](figures/07_rhythm_clusters.png)
 
 ### 3. Together: lift finds recipes, not bestsellers
 The most *frequent* pairs are just popular products (organic bananas + avocado, lift 2.5). The highest *lift* pairs are
@@ -79,7 +79,7 @@ not the same product line) reveals recipes: **s'mores** (marshmallows + chocolat
 chips + French onion dip (165×), hot dogs + buns (128×; 27% of hot-dog baskets have buns), ricotta + lasagna sheets.
 Lifts are stable: across two random halves of the orders they correlate at **0.99**, and 94 of the top 100 pairs match.
 
-![Top lift pairs](reports/figures/09_top_lift_pairs.png)
+![Top lift pairs](figures/09_top_lift_pairs.png)
 
 **Correlation is not causation.** Lift says two products share baskets, not that one *causes* the other. People who
 buy marshmallows had already planned s'mores. A discount on one may not move the other; only an A/B test can say.
@@ -90,7 +90,7 @@ pantry 37% and personal care 35%. Half of repeat orders come within 7 days, and 
 later (a weekly habit). The same product comes back after a median of **8 days for organic whole milk** but **52 days for
 ketchup**. Habits are also faster: reorder rate and repurchase interval have a rank correlation of −0.76 across 990 products.
 
-![Reorder by department](reports/figures/11_reorder_by_department.png)
+![Reorder by department](figures/11_reorder_by_department.png)
 
 ### 5. Prediction: what will be reordered?
 Only 9.8% of candidate pairs are reorders, so "always no" is 90% accurate and useless. Scores on 26,000+ **unseen**
@@ -110,7 +110,7 @@ bought it*, *orders since they last bought it* and the *product's reorder rate*.
 features (hour/weekday fit) add nothing (−0.0000 AUC, CI −0.0002 to +0.0001). Timing tells a store *when* to promote,
 not *what* will be reordered.
 
-![Model vs baselines](reports/figures/14_model_vs_baselines.png)
+![Model vs baselines](figures/14_model_vs_baselines.png)
 
 ## Recommendations (each tied to a number)
 1. **Ice cream at 5–9pm, not mornings.** 1.42× the average share at 7pm, 0.73× at 8am.
@@ -134,25 +134,24 @@ These are hypotheses to test with A/B experiments, not proven effects.
 - Clusters describe the 300 most popular products; less popular ones are too sparse for reliable hourly profiles.
 
 ## Reproduce
+> The analysis code (`src/`) and notebooks are not included in this repo yet. These are the steps used to build it, for reference.
+
 ```bash
 pip install -r requirements.txt
 # 1. put the 6 Instacart CSVs in data/raw/
 python src/build_dataset.py                      # clean + load (~15 s)
 for i in 01 02 03 04 05 06 07; do python src/make_notebook_$i.py; done
 jupyter nbconvert --to notebook --execute --inplace notebooks/0*.ipynb   # ~15 min, notebook 06 is the slow one
-python src/build_site.py                         # -> reports/site/index.html
+python src/build_site.py                         # -> index.html
 ```
 On Windows, set `PYTHONIOENCODING=utf-8` first. Notebooks are generated by `src/make_notebook_XX.py` so they stay
 diff-friendly; shared paths, the DuckDB connection and chart style live in `src/common.py`.
 
 ## Project layout
 ```
-data/raw/            the 6 Instacart CSVs (not committed)
-data/processed/      cleaned parquet + cleaning_log.csv (not committed)
-src/                 build_dataset.py, make_notebook_01..07.py, build_site.py, site_template.html, common.py
-notebooks/           01_clean_and_overview … 07_recommendations (executed)
-reports/figures/     15 charts
-reports/results/     small JSON/CSV results the site and README are built from
-reports/site/        index.html, the interactive page
-docs/                INTERVIEW_WALKTHROUGH.md
+index.html           the interactive page (open in any browser)
+figures/             15 charts used in this README
+requirements.txt     Python packages used
+README.md            this file
 ```
+Not included in this repo: the Instacart data (`data/`), the analysis code (`src/`), the notebooks (`notebooks/`) and the result files (`reports/results/`).
